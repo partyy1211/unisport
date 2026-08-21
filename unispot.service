@@ -1,0 +1,27 @@
+# Example systemd unit for UniSpot.
+# Copy to /etc/systemd/system/unispot.service on the EC2 instance (or have
+# the Launch Template's user-data script do this on boot), then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable unispot
+#   sudo systemctl start unispot
+#
+# Adjust WorkingDirectory/ExecStart to match wherever the app is deployed.
+
+[Unit]
+Description=UniSpot Flask application
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/opt/unispot
+Environment="USE_DYNAMODB=true"
+Environment="USE_S3=true"
+Environment="DYNAMODB_TABLE=UniSpotEvents"
+Environment="S3_BUCKET=unispot-event-images"
+Environment="AWS_REGION=us-east-1"
+ExecStart=/opt/unispot/venv/bin/gunicorn -b 0.0.0.0:80 -w 2 app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

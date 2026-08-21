@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniSpot — Campus Events</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="logo">UniSpot</a>
+      <nav class="nav">
+        <a href="/">Home</a>
+        <a href="#events">Events</a>
+        <a href="#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Discover what's happening on campus</h1>
+      <p>Workshops, tournaments, club activities, and social gatherings — all in one place.</p>
+    </div>
+  </section>
+
+  <main class="container">
+    <section id="events" class="events-section">
+      <h2>Upcoming Events</h2>
+
+      {% if events %}
+      <div class="events-grid">
+        {% for event in events %}
+        <article class="event-card">
+          <div class="event-image">
+            <img src="{{ event.image_url }}" alt="{{ event.name }}"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <div class="event-image-fallback">{{ event.category }}</div>
+          </div>
+          <div class="event-body">
+            <span class="event-category">{{ event.category }}</span>
+            <h3>{{ event.name }}</h3>
+            <ul class="event-meta">
+              <li>📅 {{ event.date }}</li>
+              <li>📍 {{ event.location }}</li>
+              <li id="spaces-{{ event.event_id }}">🎟️ {{ event.spaces }} spaces</li>
+            </ul>
+
+            {# Accessible fallback: plain HTML form POST works without JS #}
+            <form class="register-form"
+                  method="POST"
+                  action="/register/{{ event.event_id }}">
+              <button
+                id="btn-{{ event.event_id }}"
+                class="btn-register {% if event.spaces == 0 %}btn-full{% endif %}"
+                type="submit"
+                {% if event.spaces == 0 %}disabled aria-disabled="true"{% endif %}>
+                {% if event.spaces == 0 %}Full{% else %}Register Interest{% endif %}
+              </button>
+            </form>
+
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <p>No events available right now — check back soon!</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section id="about" class="about-section">
+      <h2>About UniSpot</h2>
+      <p>UniSpot helps students browse and discover campus events, club activities, workshops,
+         sports tournaments, and social gatherings — all in one place.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Served by instance: <code>{{ instance_id }}</code></p>
+      <p>&copy; {{ year }} UniSpot — GIU Cloud Computing Project</p>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Progressive enhancement: intercept every register form's submit
+     * event, POST via fetch() with Accept: application/json, then update
+     * the spaces count and button state without a full page reload.
+     * Falls back silently to the plain HTML form POST when JS is off.
+     */
+    document.querySelectorAll('.register-form').forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        var btn = form.querySelector('button[type="submit"]');
+        // Extract event_id from the button's id attribute ("btn-<id>")
+        var eventId = btn.id.replace('btn-', '');
+        var spacesEl = document.getElementById('spaces-' + eventId);
+
+        btn.disabled = true;
+        btn.textContent = 'Registering…';
+
+        fetch(form.action, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' }
+        })
+        .then(function (res) { return res.json().then(function(data){ return {ok: res.ok, data: data}; }); })
+        .then(function (result) {
+          if (result.ok && result.data.status === 'ok') {
+            btn.textContent = 'Registered! ✓';
+            btn.classList.add('btn-registered');
+            // Update the spaces counter shown on the card
+            spacesEl.textContent = '🎟️ ' + result.data.spaces + ' spaces';
+            if (result.data.spaces === 0) {
+              spacesEl.textContent = '🎟️ 0 spaces';
+            }
+          } else {
+            // Event is full
+            btn.textContent = 'Full';
+            btn.classList.add('btn-full');
+            btn.disabled = true;
+            spacesEl.textContent = '🎟️ 0 spaces';
+          }
+        })
+        .catch(function () {
+          // Network/server error — re-enable button so user can retry
+          btn.disabled = false;
+          btn.textContent = 'Register Interest';
+        });
+      });
+    });
+  </script>
+
+</body>
+</html>
