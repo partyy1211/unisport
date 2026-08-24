@@ -115,17 +115,25 @@ def get_events():
 
 
 def get_events_from_dynamodb():
-    """
-    Wire this up once Member 4's table exists. No AWS keys needed here —
-    boto3 will automatically pick up credentials from the EC2 instance's
-    IAM role (set up by Member 5), which is why nothing is hardcoded.
-    """
     import boto3
 
     dynamodb = boto3.resource("dynamodb", region_name=AWS_REGION)
     table = dynamodb.Table(DYNAMODB_TABLE)
     response = table.scan()
-    return response.get("Items", [])
+
+    events = []
+    for item in response.get("Items", []):
+        events.append({
+            "event_id": item.get("EventID"),
+            "name": item.get("EventName"),
+            "category": item.get("Category"),
+            "date": item.get("Date"),
+            "location": item.get("Location"),
+            "spaces": int(item.get("AvailableSpaces", 0)),
+            "total_spaces": int(item.get("TotalSpaces", 0)),
+            "image": item.get("ImageKey"),
+        })
+    return events
 
 
 def get_image_url(image_key):
